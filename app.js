@@ -715,9 +715,12 @@ function renderEntryHtml(item, displayIndex, options) {
       '</div>' +
       '<div class="note-drawer' + (isNoteOpen ? ' is-open' : '') + '">' +
         '<form class="note-form js-note-form">' +
-          '<input class="note-input" type="text" placeholder="记录你的追问或想法，回车保存…" value="' + escapeHtml(item.note || '') + '">' +
-          '<button type="button" class="note-cancel-btn js-note-cancel">取消</button>' +
-          '<button type="submit" class="note-save-btn">保存</button>' +
+          '<textarea class="note-input" rows="1" placeholder="记录你的追问或想法…">' + escapeHtml(item.note || '') + '</textarea>' +
+          '<div class="note-form-actions">' +
+            '<span class="note-shortcut-hint">Ctrl + Enter 保存</span>' +
+            '<button type="button" class="note-cancel-btn js-note-cancel">取消</button>' +
+            '<button type="submit" class="note-save-btn">保存</button>' +
+          '</div>' +
         '</form>' +
       '</div>' +
     '</article>'
@@ -771,6 +774,7 @@ function renderList() {
       });
     });
     els.briefingList.innerHTML = html;
+    resizeOpenNoteInputs();
     return;
   }
 
@@ -799,6 +803,21 @@ function renderList() {
   els.briefingList.innerHTML = filtered.map(function (it, idx) {
     return renderEntryHtml(it, idx, { isStarredView: false });
   }).join('');
+  resizeOpenNoteInputs();
+}
+
+function autoResizeNoteInput(textarea) {
+  if (!textarea) return;
+  textarea.style.height = 'auto';
+  textarea.style.height = Math.max(textarea.scrollHeight, 24) + 'px';
+}
+
+function resizeOpenNoteInputs() {
+  if (!els.briefingList) return;
+  const inputs = els.briefingList.querySelectorAll('.note-drawer.is-open .note-input');
+  inputs.forEach(function (ta) {
+    autoResizeNoteInput(ta);
+  });
 }
 
 function renderAll() {
@@ -1051,7 +1070,15 @@ function bindEvents() {
         if (drawer) {
           drawer.classList.add('is-open');
           const input = drawer.querySelector('.note-input');
-          if (input) setTimeout(function () { input.focus(); }, 60);
+          if (input) {
+            autoResizeNoteInput(input);
+            setTimeout(function () {
+              autoResizeNoteInput(input);
+              input.focus();
+              const len = input.value.length;
+              input.setSelectionRange(len, len);
+            }, 60);
+          }
         }
         if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
       }
@@ -1061,6 +1088,38 @@ function bindEvents() {
     if (e.target.closest('.js-note-cancel')) {
       const key = itemKey(item);
       state.openNoteKeys.delete(key);
+      const drawer = entryEl.querySelector('.note-drawer');
+      const toggleBtn = entryEl.querySelector('.js-note-toggle');
+      if (drawer) drawer.classList.remove('is-open');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  els.briefingList.addEventListener('input', function (e) {
+    if (e.target.classList.contains('note-input')) {
+      autoResizeNoteInput(e.target);
+    }
+  });
+
+  els.briefingList.addEventListener('keydown', function (e) {
+    if (!e.target.classList.contains('note-input')) return;
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      const form = e.target.closest('.js-note-form');
+      if (form) {
+        if (typeof form.requestSubmit === 'function') {
+          form.requestSubmit();
+        } else {
+          form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      const entryEl = e.target.closest('.entry');
+      if (!entryEl) return;
+      const item = findItem(entryEl.dataset.sheet, Number(entryEl.dataset.row));
+      if (item) state.openNoteKeys.delete(itemKey(item));
       const drawer = entryEl.querySelector('.note-drawer');
       const toggleBtn = entryEl.querySelector('.js-note-toggle');
       if (drawer) drawer.classList.remove('is-open');
