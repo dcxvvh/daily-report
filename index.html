@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>每日简报 · 收藏看板</title>
+  <script>
+    // 首屏渲染前立即应用主题，避免明暗闪烁
+    (function () {
+      try {
+        var saved = localStorage.getItem('daily_briefing_theme');
+        if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- 口令与接口首次认证视图 -->
+  <main id="auth-view" class="auth-view" hidden>
+    <div class="auth-panel">
+      <div class="auth-masthead">
+        <p class="auth-eyebrow">DAILY BRIEFING</p>
+        <h1 class="auth-title">每日简报</h1>
+        <p class="auth-subtitle">连接你的 Google Sheet 私有简报源，或先体验离线演示数据。</p>
+      </div>
+
+      <form id="auth-form" class="auth-form" novalidate>
+        <label class="field">
+          <span class="field-label">Apps Script 接口地址（/exec）</span>
+          <input
+            id="auth-api-url"
+            class="field-input"
+            type="url"
+            placeholder="https://script.google.com/macros/s/.../exec"
+            autocomplete="off"
+            spellcheck="false"
+          >
+        </label>
+
+        <label class="field">
+          <span class="field-label">访问口令（ACCESS_TOKEN）</span>
+          <input
+            id="auth-token"
+            class="field-input"
+            type="password"
+            placeholder="请输入脚本初始化生成的口令"
+            autocomplete="current-password"
+          >
+        </label>
+
+        <p id="auth-error" class="auth-error" role="alert" hidden></p>
+
+        <button id="auth-submit-btn" type="submit" class="btn btn-primary btn-block">
+          验证并进入早报
+        </button>
+      </form>
+
+      <div class="auth-divider"><span>或</span></div>
+
+      <button id="mock-enter-btn" type="button" class="btn btn-secondary btn-block">
+        使用 Mock 演示数据预览
+      </button>
+      <p class="auth-hint">所有配置仅保存在当前浏览器的本地存储中，不会上传至第三方服务。</p>
+    </div>
+  </main>
+
+  <!-- 早报主视图 -->
+  <div id="app-view" class="page-shell" hidden>
+    <header class="masthead">
+      <div class="masthead-top">
+        <div class="masthead-brand">
+          <h1 class="brand-title">每日简报</h1>
+          <div class="brand-meta">
+            <span id="issue-date" class="issue-date">—</span>
+            <span id="mode-pill" class="mode-pill" hidden>演示模式</span>
+          </div>
+        </div>
+
+        <div class="masthead-tools">
+          <label class="date-select-wrap" aria-label="选择期号日期">
+            <select id="date-select" class="date-select" title="切换日期"></select>
+            <svg class="select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </label>
+
+          <button id="refresh-btn" class="icon-btn" type="button" title="刷新数据" aria-label="刷新数据">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+              <polyline points="21 3 21 9 15 9"></polyline>
+            </svg>
+          </button>
+
+          <button id="settings-btn" class="icon-btn" type="button" title="接口与口令设置" aria-label="接口与口令设置">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+
+          <button id="theme-btn" class="icon-btn" type="button" title="切换明暗主题" aria-label="切换明暗主题">
+            <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <line x1="12" y1="2" x2="12" y2="4.5"></line>
+              <line x1="12" y1="19.5" x2="12" y2="22"></line>
+              <line x1="4.93" y1="4.93" x2="6.7" y2="6.7"></line>
+              <line x1="17.3" y1="17.3" x2="19.07" y2="19.07"></line>
+              <line x1="2" y1="12" x2="4.5" y2="12"></line>
+              <line x1="19.5" y1="12" x2="22" y2="12"></line>
+              <line x1="4.93" y1="19.07" x2="6.7" y2="17.3"></line>
+              <line x1="17.3" y1="6.7" x2="19.07" y2="4.93"></line>
+            </svg>
+            <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="简报栏目">
+        <button class="tab is-active" role="tab" type="button" aria-selected="true" data-tab="AI 大事件">AI 大事件</button>
+        <button class="tab" role="tab" type="button" aria-selected="false" data-tab="前沿 GIS">前沿 GIS</button>
+        <button class="tab" role="tab" type="button" aria-selected="false" data-tab="嵌入式与工科 DIY">嵌入式与工科 DIY</button>
+        <button class="tab" role="tab" type="button" aria-selected="false" data-tab="收藏总目录">
+          收藏总目录
+          <span id="starred-count" class="tab-count">0</span>
+        </button>
+      </nav>
+    </header>
+
+    <main id="content" class="content" aria-live="polite">
+      <div class="section-header">
+        <h2 id="section-title" class="section-title">AI 大事件</h2>
+        <span id="section-meta" class="section-meta"></span>
+      </div>
+
+      <div id="loading-state" class="state-box" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <p>正在翻阅今日简报…</p>
+      </div>
+
+      <div id="error-state" class="state-box" hidden>
+        <p id="error-message" class="error-text"></p>
+        <button id="retry-btn" type="button" class="btn btn-secondary">重试加载</button>
+      </div>
+
+      <div id="empty-state" class="state-box" hidden>
+        <p id="empty-message">当前条件下暂无条目。</p>
+      </div>
+
+      <div id="briefing-list" class="briefing-list"></div>
+    </main>
+
+    <footer class="footer">
+      <span>每日简报 · 私人阅读档案</span>
+      <span id="sync-status" class="sync-status"></span>
+    </footer>
+  </div>
+
+  <!-- 设置与口令弹窗 -->
+  <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="settings-title" class="modal-title">接口与口令设置</h2>
+        <button id="settings-close-btn" class="icon-btn" type="button" aria-label="关闭弹窗">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="settings-form" class="auth-form" novalidate>
+        <label class="field">
+          <span class="field-label">Apps Script 接口地址（/exec）</span>
+          <input
+            id="settings-api-url"
+            class="field-input"
+            type="url"
+            placeholder="https://script.google.com/macros/s/.../exec"
+            autocomplete="off"
+            spellcheck="false"
+          >
+        </label>
+
+        <label class="field">
+          <span class="field-label">访问口令（ACCESS_TOKEN）</span>
+          <input
+            id="settings-token"
+            class="field-input"
+            type="password"
+            placeholder="输入新的或当前的口令"
+            autocomplete="off"
+          >
+        </label>
+
+        <p id="settings-error" class="auth-error" role="alert" hidden></p>
+
+        <div class="modal-actions">
+          <button id="settings-mock-btn" type="button" class="btn btn-secondary">切换演示模式</button>
+          <button type="submit" class="btn btn-primary">保存并重新连接</button>
+        </div>
+      </form>
+
+      <div class="modal-foot">
+        <button id="logout-btn" type="button" class="text-danger-btn">清除本地凭据并退出</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻量 Toast 提示 -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
