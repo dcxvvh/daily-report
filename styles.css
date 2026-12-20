@@ -859,6 +859,60 @@ a {
 }
 
 /* ==========================================================================
+   全局推送偏好备注（页面底部）
+   ========================================================================== */
+
+.preference-section {
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.preference-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.preference-title-wrap {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.preference-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.preference-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.preference-display {
+  padding: 12px 14px;
+  border-left: 2px solid var(--border);
+  background: var(--surface);
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--text-body);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.preference-display.is-empty {
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
    页脚
    ========================================================================== */
 

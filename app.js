@@ -12,7 +12,8 @@ const STORAGE_KEYS = {
   API_URL: 'daily_briefing_api_url',
   TOKEN: 'daily_briefing_token',
   THEME: 'daily_briefing_theme',
-  MOCK_MODE: 'daily_briefing_mock_mode'
+  MOCK_MODE: 'daily_briefing_mock_mode',
+  PREFERENCE: 'daily_briefing_preference'
 };
 
 const CONTENT_TABS = ['AI 大事件', '前沿 GIS', '嵌入式与工科 DIY'];
@@ -278,6 +279,8 @@ const state = {
   activeDate: '',
   activeTab: CONTENT_TABS[0],
   items: [],
+  preference: '',
+  isPrefOpen: false,
   openNoteKeys: new Set(),
   loading: false,
   toastTimer: null
@@ -315,6 +318,13 @@ const els = typeof document === 'undefined' ? {} : {
   emptyState: document.getElementById('empty-state'),
   emptyMessage: document.getElementById('empty-message'),
   briefingList: document.getElementById('briefing-list'),
+  preferenceDisplay: document.getElementById('preference-display'),
+  preferenceToggleBtn: document.getElementById('preference-toggle-btn'),
+  preferenceToggleLabel: document.getElementById('preference-toggle-label'),
+  preferenceDrawer: document.getElementById('preference-drawer'),
+  preferenceForm: document.getElementById('preference-form'),
+  preferenceInput: document.getElementById('preference-input'),
+  preferenceCancelBtn: document.getElementById('preference-cancel-btn'),
   syncStatus: document.getElementById('sync-status'),
 
   settingsModal: document.getElementById('settings-modal'),
@@ -523,6 +533,33 @@ async function postItemUpdate(payload) {
   return data;
 }
 
+async function postPreferenceUpdate(newPref) {
+  const cleanUrl = normalizeApiUrl(state.apiUrl);
+  const body = JSON.stringify({
+    token: state.token,
+    action: 'preference',
+    value: newPref
+  });
+
+  const response = await fetch(cleanUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8'
+    },
+    body: body
+  });
+
+  if (!response.ok) {
+    throw new Error('HTTP ' + response.status);
+  }
+
+  const data = await response.json();
+  if (!data || data.ok !== true) {
+    throw new Error((data && (data.message || data.error)) || '同步失败');
+  }
+  return data;
+}
+
 /* ==========================================================================
    视图切换与数据加载
    ========================================================================== */
@@ -560,6 +597,7 @@ function loadMockData() {
     return b.localeCompare(a);
   });
   state.items = cloned;
+  state.preference = getStored(STORAGE_KEYS.PREFERENCE, '');
   state.activeDate = state.dates[0] || '';
   state.loading = false;
   els.syncStatus.textContent = '本地演示数据（刷新重置）';
@@ -582,6 +620,12 @@ async function loadLiveData(showSpinner) {
     const data = await fetchBriefingData(state.apiUrl, state.token);
     state.dates = Array.isArray(data.dates) ? data.dates : [];
     state.items = Array.isArray(data.items) ? data.items : [];
+    if (typeof data.preference === 'string') {
+      state.preference = data.preference;
+      setStored(STORAGE_KEYS.PREFERENCE, data.preference);
+    } else {
+      state.preference = getStored(STORAGE_KEYS.PREFERENCE, '');
+    }
     if (!state.activeDate || state.dates.indexOf(state.activeDate) === -1) {
       state.activeDate = state.dates[0] || '';
     }
@@ -820,10 +864,70 @@ function resizeOpenNoteInputs() {
   });
 }
 
+function renderPreference() {
+  if (!els.preferenceDisplay) return;
+  const text = String(state.preference || '').trim();
+  if (text) {
+    els.preferenceDisplay.textContent = text;
+    els.preferenceDisplay.classList.remove('is-empty');
+    if (els.preferenceToggleLabel) els.preferenceToggleLabel.textContent = '编辑偏好';
+    if (els.preferenceToggleBtn) els.preferenceToggleBtn.classList.add('has-note');
+  } else {
+    els.preferenceDisplay.textContent = '暂无偏好备注。例如：以后多推一些有关 Gemini 的内容。';
+    els.preferenceDisplay.classList.add('is-empty');
+    if (els.preferenceToggleLabel) els.preferenceToggleLabel.textContent = '添加偏好';
+    if (els.preferenceToggleBtn) els.preferenceToggleBtn.classList.remove('has-note');
+  }
+  if (els.preferenceInput && !state.isPrefOpen) {
+    els.preferenceInput.value = state.preference || '';
+  }
+}
+
+function setPreferenceDrawerOpen(open) {
+  state.isPrefOpen = open;
+  if (els.preferenceDrawer) {
+    els.preferenceDrawer.classList.toggle('is-open', open);
+  }
+  if (els.preferenceToggleBtn) {
+    els.preferenceToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  if (open && els.preferenceInput) {
+    els.preferenceInput.value = state.preference || '';
+    autoResizeNoteInput(els.preferenceInput);
+    setTimeout(function () {
+      autoResizeNoteInput(els.preferenceInput);
+      els.preferenceInput.focus();
+      const len = els.preferenceInput.value.length;
+      els.preferenceInput.setSelectionRange(len, len);
+    }, 60);
+  }
+}
+
+async function saveGlobalPreference(newPref) {
+  state.preference = newPref;
+  setStored(STORAGE_KEYS.PREFERENCE, newPref);
+  setPreferenceDrawerOpen(false);
+  renderPreference();
+
+  if (state.isMock) {
+    showToast(newPref ? '推送偏好已保存（演示模式）' : '推送偏好已清空');
+    return;
+  }
+
+  try {
+    await postPreferenceUpdate(newPref);
+    els.syncStatus.textContent = formatTimeNow();
+    showToast(newPref ? '推送偏好已同步至表格' : '推送偏好已清空');
+  } catch (err) {
+    showToast('已保存到本地（同步至表格需更新 Apps Script 后端）');
+  }
+}
+
 function renderAll() {
   renderDateSelect();
   renderTabs();
   renderList();
+  renderPreference();
 }
 
 /* ==========================================================================
@@ -921,6 +1025,12 @@ function bindEvents() {
 
       state.dates = Array.isArray(data.dates) ? data.dates : [];
       state.items = Array.isArray(data.items) ? data.items : [];
+      if (typeof data.preference === 'string') {
+        state.preference = data.preference;
+        setStored(STORAGE_KEYS.PREFERENCE, data.preference);
+      } else {
+        state.preference = getStored(STORAGE_KEYS.PREFERENCE, '');
+      }
       state.activeDate = state.dates[0] || '';
       els.syncStatus.textContent = formatTimeNow();
       showAppView();
@@ -1140,6 +1250,49 @@ function bindEvents() {
     const newNote = input ? String(input.value || '').trim() : '';
     applyOptimisticUpdate(item, 'note', newNote);
   });
+
+  // 页面底部全局推送偏好备注事件
+  if (els.preferenceToggleBtn) {
+    els.preferenceToggleBtn.addEventListener('click', function () {
+      setPreferenceDrawerOpen(!state.isPrefOpen);
+    });
+  }
+
+  if (els.preferenceCancelBtn) {
+    els.preferenceCancelBtn.addEventListener('click', function () {
+      setPreferenceDrawerOpen(false);
+    });
+  }
+
+  if (els.preferenceInput) {
+    els.preferenceInput.addEventListener('input', function () {
+      autoResizeNoteInput(els.preferenceInput);
+    });
+    els.preferenceInput.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        if (els.preferenceForm) {
+          if (typeof els.preferenceForm.requestSubmit === 'function') {
+            els.preferenceForm.requestSubmit();
+          } else {
+            els.preferenceForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+          }
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        setPreferenceDrawerOpen(false);
+      }
+    });
+  }
+
+  if (els.preferenceForm) {
+    els.preferenceForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const newPref = els.preferenceInput ? String(els.preferenceInput.value || '').trim() : '';
+      saveGlobalPreference(newPref);
+    });
+  }
 }
 
 /* ==========================================================================

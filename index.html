@@ -16,7 +16,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261219-2">
 </head>
 <body>
   <!-- 口令与接口首次认证视图 -->
@@ -153,6 +153,31 @@
       </div>
 
       <div id="briefing-list" class="briefing-list"></div>
+
+      <!-- 全局推送偏好备注 -->
+      <section id="preference-section" class="preference-section" aria-label="推送偏好备注">
+        <div class="preference-header">
+          <div class="preference-title-wrap">
+            <h3 class="preference-title">推送偏好备注</h3>
+            <span class="preference-sub">写下后续想多看或少看的方向</span>
+          </div>
+          <button id="preference-toggle-btn" type="button" class="action-btn preference-edit-btn" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            <span id="preference-toggle-label">添加偏好</span>
+          </button>
+        </div>
+        <div id="preference-display" class="preference-display is-empty">暂无偏好备注。例如：以后多推一些有关 Gemini 的内容。</div>
+        <div id="preference-drawer" class="note-drawer">
+          <form id="preference-form" class="note-form">
+            <textarea id="preference-input" class="note-input" rows="2" placeholder="例如：以后多推一些有关 Gemini 的内容、优先中科院一区论文…"></textarea>
+            <div class="note-form-actions">
+              <span class="note-shortcut-hint">Ctrl + Enter 保存</span>
+              <button id="preference-cancel-btn" type="button" class="note-cancel-btn">取消</button>
+              <button type="submit" class="note-save-btn">保存</button>
+            </div>
+          </form>
+        </div>
+      </section>
     </main>
 
     <footer class="footer">
@@ -215,6 +240,6 @@
   <!-- 轻量 Toast 提示 -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=20261219-2"></script>
 </body>
 </html>
